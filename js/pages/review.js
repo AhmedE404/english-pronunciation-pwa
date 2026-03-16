@@ -173,7 +173,7 @@ async function initReviewView() {
         
         if (currentMode === 'fast' || currentMode === 'practice') {
             const allWords = await getAllWords();
-            dueQueue = allWords.filter(w => w.deckName === currentDeckName);
+            dueQueue = allWords.filter(w => w.decks && w.decks.includes(currentDeckName));
             // Initialize tracking
             dueQueue.forEach(w => {
                 w.consecutiveCorrect = 0;
