@@ -174,10 +174,14 @@ async function initReviewView() {
         if (currentMode === 'fast' || currentMode === 'practice') {
             const allWords = await getAllWords();
             dueQueue = allWords.filter(w => w.decks && w.decks.includes(currentDeckName));
-            // Initialize tracking
+            // Initialize tracking for this specific session
             dueQueue.forEach(w => {
-                w.consecutiveCorrect = 0;
-                w.practiceMistakes = 0;
+                if (!w.progress) w.progress = {};
+                if (!w.progress[currentDeckName]) {
+                    w.progress[currentDeckName] = {};
+                }
+                w.progress[currentDeckName].consecutiveCorrect = 0;
+                w.progress[currentDeckName].practiceMistakes = 0;
             });
             sessionStats.totalWords = dueQueue.length;
         } else {
@@ -222,33 +226,36 @@ async function handleReview(isCorrect) {
     else sessionStats.incorrectTaps++;
 
     if (currentMode === 'fast') {
-        const nextWordState = processFastModeAnswer(currentWord, isCorrect);
-        // Only update memory state, don't save to DB spacing
-        currentWord.consecutiveCorrect = nextWordState.consecutiveCorrect;
+        const targetProgress = currentWord.progress[currentDeckName] || {};
+        const nextProgState = processFastModeAnswer(targetProgress, isCorrect);
+        // Only update memory state locally
+        currentWord.progress[currentDeckName] = nextProgState;
         
-        // Remove from current word from front of queue
         dueQueue.shift();
         
-        // If not perfected, push it back to the end of the queue
-        if (currentWord.consecutiveCorrect < 2) {
+        if ((nextProgState.consecutiveCorrect || 0) < 2) {
             dueQueue.push(currentWord);
         }
     } else if (currentMode === 'practice') {
-        const nextWordState = processPracticeModeAnswer(currentWord, isCorrect);
-        currentWord.practiceMistakes = nextWordState.practiceMistakes;
+        const targetProgress = currentWord.progress[currentDeckName] || {};
+        const nextProgState = processPracticeModeAnswer(targetProgress, isCorrect);
+        currentWord.progress[currentDeckName] = nextProgState;
         
         dueQueue.shift();
         
-        if (nextWordState.practicePassed) {
+        if (nextProgState.practicePassed) {
             // Done
-        } else if (nextWordState.practiceFailed) {
+        } else if (nextProgState.practiceFailed) {
             failedWords.push(currentWord);
         } else {
             dueQueue.push(currentWord); // Try again later
         }
     } else {
-        const nextWordState = processAnswer(currentWord, isCorrect);
-        await updateWordProgress(nextWordState);
+        const targetProgress = currentWord.progress[currentDeckName] || {};
+        const nextProgState = processAnswer(targetProgress, isCorrect);
+        currentWord.progress[currentDeckName] = nextProgState;
+        
+        await updateWordProgress(currentWord);
         dueQueue = await getDueWords(currentDeckName);
     }
 
@@ -288,7 +295,9 @@ UI.elements.btnRetryFailed.addEventListener('click', () => {
     if (failedWords.length === 0) return;
     dueQueue = [...failedWords];
     dueQueue.forEach(w => {
-        w.practiceMistakes = 0; // reset mistakes allowance
+        if(w.progress && w.progress[currentDeckName]){
+            w.progress[currentDeckName].practiceMistakes = 0; // reset mistakes allowance
+        }
     });
     sessionStats.totalWords = dueQueue.length;
     sessionStats.correctTaps = 0;

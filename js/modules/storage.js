@@ -1,5 +1,5 @@
 const DB_NAME = 'ActiveRecallPWA';
-const DB_VERSION = 3; // Upgraded to v3 to support multi-deck tagging (arrays)
+const DB_VERSION = 4; // Upgraded to v4 to separate progress per deck
 
 let db;
 
@@ -63,6 +63,46 @@ export function initDB() {
                     }
                 };
             }
+
+            if (oldVersion < 4) {
+                // In v4 we move global progress to a per-deck progress object
+                const wordsStore = event.target.transaction.objectStore('words');
+                
+                wordsStore.openCursor().onsuccess = (e) => {
+                    const cursor = e.target.result;
+                    if (cursor) {
+                        const word = cursor.value;
+                        if (!word.progress) {
+                            word.progress = {};
+                            const assignedDecks = word.decks || ['Default Deck'];
+                            
+                            assignedDecks.forEach(deckStr => {
+                                word.progress[deckStr] = {
+                                    state: word.state || 0,
+                                    interval: word.interval || 0,
+                                    nextReviewTime: word.nextReviewTime || Date.now(),
+                                    consecutiveCorrect: word.consecutiveCorrect || 0,
+                                    practiceMistakes: word.practiceMistakes || 0,
+                                    practicePassed: word.practicePassed || false,
+                                    practiceFailed: word.practiceFailed || false
+                                };
+                            });
+                            
+                            // Cleanup old root properties
+                            delete word.state;
+                            delete word.interval;
+                            delete word.nextReviewTime;
+                            delete word.consecutiveCorrect;
+                            delete word.practiceMistakes;
+                            delete word.practicePassed;
+                            delete word.practiceFailed;
+                            
+                            cursor.update(word);
+                        }
+                        cursor.continue();
+                    }
+                };
+            }
         };
     });
 }
@@ -84,9 +124,7 @@ export function saveWord(wordId, targetDeck, imgBlob, audioBlob) {
                 wordData = {
                     wordId: wordId,
                     decks: [deckToAssign],
-                    state: 0,
-                    interval: 0,
-                    nextReviewTime: Date.now()
+                    progress: {}
                 };
             } else {
                 // Existing word mapping - Ensure deck is included
@@ -94,7 +132,18 @@ export function saveWord(wordId, targetDeck, imgBlob, audioBlob) {
                 if (!wordData.decks.includes(deckToAssign)) {
                     wordData.decks.push(deckToAssign);
                 }
+                if (!wordData.progress) wordData.progress = {};
             }
+            
+            // Initialize progress for this specific deck if it doesn't exist
+            if (!wordData.progress[deckToAssign]) {
+                wordData.progress[deckToAssign] = {
+                    state: 0,
+                    interval: 0,
+                    nextReviewTime: Date.now()
+                };
+            }
+            
             wordsStore.put(wordData);
         };
 
@@ -128,18 +177,26 @@ export function getDueWords(deckName) {
         const transaction = db.transaction(['words'], 'readonly');
         const store = transaction.objectStore('words');
         
-        let request;
-        if (deckName) {
-            const index = store.index('decks');
-            request = index.getAll(deckName);
-        } else {
-            request = store.getAll();
+        // Always require a deckName now because progress is per deck
+        if (!deckName) {
+            reject(new Error("deckName is required to fetch due words"));
+            return;
         }
+
+        const index = store.index('decks');
+        const request = index.getAll(deckName);
         
         request.onsuccess = () => {
             const now = Date.now();
-            let dueWords = request.result.filter(word => word.nextReviewTime <= now);
-            dueWords.sort((a, b) => a.nextReviewTime - b.nextReviewTime);
+            let dueWords = request.result.filter(word => {
+                const prog = word.progress && word.progress[deckName];
+                return prog && prog.nextReviewTime <= now;
+            });
+            dueWords.sort((a, b) => {
+                const progA = a.progress[deckName].nextReviewTime;
+                const progB = b.progress[deckName].nextReviewTime;
+                return progA - progB;
+            });
             resolve(dueWords);
         };
         request.onerror = (e) => reject(e.target.error);
@@ -170,29 +227,32 @@ export function updateWordProgress(wordData) {
 
 export function resetProgress(targetDeckName) {
     return new Promise((resolve, reject) => {
+        if (!targetDeckName) {
+            reject(new Error("targetDeckName is required for reset progress"));
+            return;
+        }
+
         const transaction = db.transaction(['words'], 'readwrite');
         const store = transaction.objectStore('words');
-        
-        let request;
-        if (targetDeckName) {
-            const index = store.index('decks');
-            request = index.getAll(targetDeckName);
-        } else {
-            request = store.getAll();
-        }
+        const index = store.index('decks');
+        const request = index.getAll(targetDeckName);
         
         request.onsuccess = () => {
             const words = request.result;
             const updatePromises = [];
             words.forEach(word => {
-                word.state = 0;
-                word.interval = 0;
-                word.nextReviewTime = Date.now();
-                updatePromises.push(new Promise((res, rej) => {
-                    const req = store.put(word);
-                    req.onsuccess = res;
-                    req.onerror = rej;
-                }));
+                if (word.progress && word.progress[targetDeckName]) {
+                    word.progress[targetDeckName] = {
+                        state: 0,
+                        interval: 0,
+                        nextReviewTime: Date.now()
+                    };
+                    updatePromises.push(new Promise((res, rej) => {
+                        const req = store.put(word);
+                        req.onsuccess = res;
+                        req.onerror = rej;
+                    }));
+                }
             });
             Promise.all(updatePromises).then(resolve).catch(reject);
         };
@@ -218,7 +278,9 @@ export function getDecks() {
                         decksMap[deckStr] = { total: 0, due: 0, deckName: deckStr };
                     }
                     decksMap[deckStr].total++;
-                    if (word.nextReviewTime <= Date.now()) {
+                    
+                    const prog = word.progress && word.progress[deckStr];
+                    if (prog && prog.nextReviewTime <= Date.now()) {
                         decksMap[deckStr].due++;
                     }
                 });
@@ -271,9 +333,12 @@ export function deleteDeck(targetDeckName) {
             const words = request.result;
             words.forEach(word => {
                 if (word.decks && word.decks.length > 1) {
-                    // Word belongs to multiple decks, just remove this deck tag
+                    // Word belongs to multiple decks, just remove this deck tag and its specific progress
                     word.decks = word.decks.filter(d => d !== targetDeckName);
-                    wordsStore.put(word); // Update the array
+                    if (word.progress && word.progress[targetDeckName]) {
+                        delete word.progress[targetDeckName];
+                    }
+                    wordsStore.put(word); // Update the array and progress object
                 } else {
                     // Word only belongs to this deck, safely delete it fully
                     wordsStore.delete(word.wordId);

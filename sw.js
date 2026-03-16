@@ -1,4 +1,4 @@
-const CACHE_NAME = 'active-recall-cache-v3';
+const CACHE_NAME = 'active-recall-cache-v4';
 const ASSETS = [
     './',
     './index.html',
@@ -12,7 +12,8 @@ const ASSETS = [
     './js/modules/storage.js',
     './js/modules/initData.js',
     './js/modules/fileUploader.js',
-    './js/modules/activeRecall.js'
+    './js/modules/activeRecall.js',
+    './js/modules/deckExporter.js'
 ];
 
 self.addEventListener('install', event => {
