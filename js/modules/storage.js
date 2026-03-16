@@ -1,5 +1,5 @@
 const DB_NAME = 'ActiveRecallPWA';
-const DB_VERSION = 2; // Upgraded for deck architecture
+const DB_VERSION = 3; // Upgraded to v3 to support multi-deck tagging (arrays)
 
 let db;
 
@@ -37,37 +37,75 @@ export function initDB() {
                     wordsStore.createIndex('deckName', 'deckName', { unique: false });
                 }
             }
+
+            if (oldVersion < 3) {
+                // In v3 we migrate `deckName` string to `decks` array for many-to-many relationship
+                const wordsStore = event.target.transaction.objectStore('words');
+                
+                // Add the multiEntry index
+                if (!wordsStore.indexNames.contains('decks')) {
+                    wordsStore.createIndex('decks', 'decks', { unique: false, multiEntry: true });
+                }
+
+                // Migrate existing data
+                wordsStore.openCursor().onsuccess = (e) => {
+                    const cursor = e.target.result;
+                    if (cursor) {
+                        const word = cursor.value;
+                        if (word.deckName && !word.decks) {
+                            word.decks = [word.deckName];
+                            delete word.deckName;
+                            cursor.update(word);
+                        } else if (!word.decks) {
+                            word.decks = ['Default Deck'];
+                        }
+                        cursor.continue();
+                    }
+                };
+            }
         };
     });
 }
 
-export function saveWord(wordId, deckName, imgBlob, audioBlob) {
+export function saveWord(wordId, targetDeck, imgBlob, audioBlob) {
     return new Promise((resolve, reject) => {
         const transaction = db.transaction(['words', 'media'], 'readwrite');
         
         const wordsStore = transaction.objectStore('words');
         const mediaStore = transaction.objectStore('media');
 
-        const newWordData = {
-            wordId: wordId,
-            deckName: deckName || 'Default Deck',  // Added deckName
-            state: 0,
-            interval: 0,
-            nextReviewTime: Date.now()
-        };
+        const deckToAssign = targetDeck || 'Default Deck';
 
         const getRequest = wordsStore.get(wordId);
         getRequest.onsuccess = (e) => {
-            if (!e.target.result) {
-                wordsStore.put(newWordData);
+            let wordData = e.target.result;
+            if (!wordData) {
+                // New word mapping
+                wordData = {
+                    wordId: wordId,
+                    decks: [deckToAssign],
+                    state: 0,
+                    interval: 0,
+                    nextReviewTime: Date.now()
+                };
+            } else {
+                // Existing word mapping - Ensure deck is included
+                if (!wordData.decks) wordData.decks = [];
+                if (!wordData.decks.includes(deckToAssign)) {
+                    wordData.decks.push(deckToAssign);
+                }
             }
+            wordsStore.put(wordData);
         };
 
-        mediaStore.put({
-            wordId: wordId,
-            imgBlob: imgBlob,
-            audioBlob: audioBlob
-        });
+        // If files are provided, update them. Otherwise, leave existing media intact (used in 'link' mode)
+        if (imgBlob && audioBlob) {
+            mediaStore.put({
+                wordId: wordId,
+                imgBlob: imgBlob,
+                audioBlob: audioBlob
+            });
+        }
 
         transaction.oncomplete = () => resolve();
         transaction.onerror = (e) => reject(e.target.error);
@@ -89,14 +127,18 @@ export function getDueWords(deckName) {
     return new Promise((resolve, reject) => {
         const transaction = db.transaction(['words'], 'readonly');
         const store = transaction.objectStore('words');
-        const request = store.getAll();
+        
+        let request;
+        if (deckName) {
+            const index = store.index('decks');
+            request = index.getAll(deckName);
+        } else {
+            request = store.getAll();
+        }
         
         request.onsuccess = () => {
             const now = Date.now();
             let dueWords = request.result.filter(word => word.nextReviewTime <= now);
-            if (deckName) {
-                dueWords = dueWords.filter(word => word.deckName === deckName);
-            }
             dueWords.sort((a, b) => a.nextReviewTime - b.nextReviewTime);
             resolve(dueWords);
         };
@@ -126,18 +168,21 @@ export function updateWordProgress(wordData) {
     });
 }
 
-export function resetProgress(deckName) {
+export function resetProgress(targetDeckName) {
     return new Promise((resolve, reject) => {
         const transaction = db.transaction(['words'], 'readwrite');
         const store = transaction.objectStore('words');
-        const request = store.getAll();
+        
+        let request;
+        if (targetDeckName) {
+            const index = store.index('decks');
+            request = index.getAll(targetDeckName);
+        } else {
+            request = store.getAll();
+        }
         
         request.onsuccess = () => {
-            let words = request.result;
-            if (deckName) {
-                words = words.filter(w => w.deckName === deckName);
-            }
-
+            const words = request.result;
             const updatePromises = [];
             words.forEach(word => {
                 word.state = 0;
@@ -163,31 +208,34 @@ export function getDecks() {
 
         request.onsuccess = () => {
             const words = request.result;
-            const decks = {};
+            const decksMap = {};
 
             words.forEach(word => {
-                const deck = word.deckName || 'Default Deck';
-                if (!decks[deck]) {
-                    decks[deck] = { total: 0, due: 0, deckName: deck };
-                }
-                decks[deck].total++;
-                if (word.nextReviewTime <= Date.now()) {
-                    decks[deck].due++;
-                }
+                const assignedDecks = word.decks && word.decks.length > 0 ? word.decks : ['Default Deck'];
+                
+                assignedDecks.forEach(deckStr => {
+                    if (!decksMap[deckStr]) {
+                        decksMap[deckStr] = { total: 0, due: 0, deckName: deckStr };
+                    }
+                    decksMap[deckStr].total++;
+                    if (word.nextReviewTime <= Date.now()) {
+                        decksMap[deckStr].due++;
+                    }
+                });
             });
 
-            resolve(Object.values(decks));
+            resolve(Object.values(decksMap));
         };
         request.onerror = (e) => reject(e.target.error);
     });
 }
 
-export function checkDeckExists(deckName) {
+export function checkDeckExists(targetDeckName) {
     return new Promise((resolve, reject) => {
         const transaction = db.transaction(['words'], 'readonly');
         const store = transaction.objectStore('words');
-        const index = store.index('deckName');
-        const request = index.getKey(deckName);
+        const index = store.index('decks');
+        const request = index.getKey(targetDeckName);
 
         request.onsuccess = () => {
             resolve(request.result !== undefined);
@@ -196,20 +244,41 @@ export function checkDeckExists(deckName) {
     });
 }
 
-export function deleteDeck(deckName) {
+// Check if a specific WORD exists globally
+export function checkWordExistsGlobally(wordId) {
+    return new Promise((resolve, reject) => {
+        const transaction = db.transaction(['words'], 'readonly');
+        const store = transaction.objectStore('words');
+        const request = store.get(wordId);
+
+        request.onsuccess = () => {
+            resolve(request.result !== undefined);
+        };
+        request.onerror = (e) => reject(e.target.error);
+    });
+}
+
+export function deleteDeck(targetDeckName) {
     return new Promise((resolve, reject) => {
         const transaction = db.transaction(['words', 'media'], 'readwrite');
         const wordsStore = transaction.objectStore('words');
         const mediaStore = transaction.objectStore('media');
-        const index = wordsStore.index('deckName');
+        const index = wordsStore.index('decks');
         
-        const request = index.getAllKeys(deckName);
+        const request = index.getAll(targetDeckName);
         
         request.onsuccess = () => {
-            const keys = request.result;
-            keys.forEach(key => {
-                wordsStore.delete(key);
-                mediaStore.delete(key);
+            const words = request.result;
+            words.forEach(word => {
+                if (word.decks && word.decks.length > 1) {
+                    // Word belongs to multiple decks, just remove this deck tag
+                    word.decks = word.decks.filter(d => d !== targetDeckName);
+                    wordsStore.put(word); // Update the array
+                } else {
+                    // Word only belongs to this deck, safely delete it fully
+                    wordsStore.delete(word.wordId);
+                    mediaStore.delete(word.wordId);
+                }
             });
         };
         

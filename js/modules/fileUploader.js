@@ -1,4 +1,4 @@
-import { saveWord, checkDeckExists, deleteDeck } from './storage.js';
+import { saveWord, checkDeckExists, deleteDeck, checkWordExistsGlobally } from './storage.js';
 
 function promptConflictResolution(deckName) {
     return new Promise((resolve) => {
@@ -26,6 +26,40 @@ function promptConflictResolution(deckName) {
         btnOverwrite.addEventListener('click', onOverwrite);
         btnMerge.addEventListener('click', onMerge);
         btnCancel.addEventListener('click', onCancel);
+    });
+}
+
+function promptWordConflictResolution(wordName) {
+    return new Promise((resolve) => {
+        const modal = document.getElementById('word-conflict-modal');
+        const nameSpan = document.getElementById('word-conflict-name');
+        nameSpan.textContent = wordName;
+        modal.classList.remove('hidden');
+
+        const btnLink = document.getElementById('btn-word-link');
+        const btnUpdate = document.getElementById('btn-word-update');
+        const btnSkip = document.getElementById('btn-word-skip');
+        const chkApplyAll = document.getElementById('apply-to-all-conflicts');
+
+        // Reset checkbox state
+        chkApplyAll.checked = false;
+
+        const cleanup = (choice) => {
+            const applyToAll = chkApplyAll.checked;
+            modal.classList.add('hidden');
+            btnLink.removeEventListener('click', onLink);
+            btnUpdate.removeEventListener('click', onUpdate);
+            btnSkip.removeEventListener('click', onSkip);
+            resolve({ choice, applyToAll });
+        };
+
+        const onLink = () => cleanup('link');
+        const onUpdate = () => cleanup('update');
+        const onSkip = () => cleanup('skip');
+
+        btnLink.addEventListener('click', onLink);
+        btnUpdate.addEventListener('click', onUpdate);
+        btnSkip.addEventListener('click', onSkip);
     });
 }
 
@@ -72,11 +106,43 @@ export async function handleFolderUpload(files, progressCallback) {
     let savedCount = 0;
     const entries = Array.from(wordMap.entries());
     const totalEntries = entries.length;
+    
+    // State to track user's bulk decision for word conflicts
+    let globalConflictChoice = null;
 
     for (const [wordName, data] of entries) {
         if (data.imgBlob && data.audioBlob) {
-            await saveWord(wordName, data.deckName, data.imgBlob, data.audioBlob);
-            savedCount++;
+            
+            const wordExistsGlobally = await checkWordExistsGlobally(wordName);
+            
+            if (wordExistsGlobally) {
+                
+                let userChoice = globalConflictChoice;
+                
+                // If no global choice has been made, prompt the user
+                if (!userChoice) {
+                    const result = await promptWordConflictResolution(wordName);
+                    userChoice = result.choice;
+                    if (result.applyToAll) {
+                        globalConflictChoice = userChoice;
+                    }
+                }
+                
+                if (userChoice === 'link') {
+                    // Save but pass `null` for files so it only updates the decks array
+                    await saveWord(wordName, data.deckName, null, null);
+                    savedCount++;
+                } else if (userChoice === 'update') {
+                    // Update files and link
+                    await saveWord(wordName, data.deckName, data.imgBlob, data.audioBlob);
+                    savedCount++;
+                }
+                // skip does nothing
+            } else {
+                // New word, save normally
+                await saveWord(wordName, data.deckName, data.imgBlob, data.audioBlob);
+                savedCount++;
+            }
         }
         if (progressCallback) {
             progressCallback(savedCount, totalEntries);

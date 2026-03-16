@@ -79,6 +79,33 @@
                 </div>
             </div>
         </div>
+
+        <!-- Word Conflict Modal -->
+        <div id="word-conflict-modal" class="modal hidden">
+            <div class="modal-content">
+                <h3 id="word-conflict-title">Word Exists</h3>
+                <p id="word-conflict-message">The word "<span id="word-conflict-name"></span>" is already in your library.</p>
+                
+                <div style="margin-top: 1rem; text-align: left; background: #fff3e0; padding: 10px; border-radius: 6px;">
+                    <label style="cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: #e65100;">
+                        <input type="checkbox" id="apply-to-all-conflicts"> 
+                        <strong>Apply this choice to all remaining conflicts in this upload</strong>
+                    </label>
+                </div>
+
+                <div class="modal-buttons" style="margin-top: 1rem;">
+                    <button id="btn-word-link" class="mode-btn" style="border-color: #1976d2; color: #1976d2;">
+                        <strong>Link to Deck</strong>
+                        <br><small>Add word to this deck. Keep old media & progress.</small>
+                    </button>
+                    <button id="btn-word-update" class="mode-btn">
+                        <strong>Link & Update Media</strong>
+                        <br><small>Add to deck, overwrite old audio/image files.</small>
+                    </button>
+                    <button id="btn-word-skip">Skip Word</button>
+                </div>
+            </div>
+        </div>
     </main>
 
     <script src="js/lib/jszip.min.js"></script>

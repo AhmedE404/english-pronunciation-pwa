@@ -8,15 +8,20 @@ export async function exportDecksToZip(deckNames) {
     let hasContent = false;
     
     const allWords = await getAllWords();
-    const wordsToExport = allWords.filter(w => deckNames.includes(w.deckName));
+    const wordsToExport = allWords.filter(w => w.decks && w.decks.some(d => deckNames.includes(d)));
     
     for (const word of wordsToExport) {
         const media = await getWordMedia(word.wordId);
         if (media && media.imgBlob && media.audioBlob) {
-            const folder = zip.folder(`${word.deckName}/${word.wordId}`);
-            folder.file("img.jpg", media.imgBlob);
-            folder.file("vo.mp3", media.audioBlob);
-            hasContent = true;
+            // Find which of the user's selected decks this word belongs to
+            const applicableDecks = word.decks.filter(d => deckNames.includes(d));
+            
+            for (const deckStr of applicableDecks) {
+                const folder = zip.folder(`${deckStr}/${word.wordId}`);
+                folder.file("img.jpg", media.imgBlob);
+                folder.file("vo.mp3", media.audioBlob);
+                hasContent = true;
+            }
         }
     }
     
