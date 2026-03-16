@@ -1,4 +1,4 @@
-const CACHE_NAME = 'active-recall-cache-v2';
+const CACHE_NAME = 'active-recall-cache-v3';
 const ASSETS = [
     './',
     './index.html',
@@ -6,6 +6,7 @@ const ASSETS = [
     './css/styles.css',
     './manifest.json',
     './icon.svg',
+    './js/lib/jszip.min.js',
     './js/pages/library.js',
     './js/pages/review.js',
     './js/modules/storage.js',

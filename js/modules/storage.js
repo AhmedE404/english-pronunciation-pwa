@@ -181,3 +181,39 @@ export function getDecks() {
         request.onerror = (e) => reject(e.target.error);
     });
 }
+
+export function checkDeckExists(deckName) {
+    return new Promise((resolve, reject) => {
+        const transaction = db.transaction(['words'], 'readonly');
+        const store = transaction.objectStore('words');
+        const index = store.index('deckName');
+        const request = index.getKey(deckName);
+
+        request.onsuccess = () => {
+            resolve(request.result !== undefined);
+        };
+        request.onerror = (e) => reject(e.target.error);
+    });
+}
+
+export function deleteDeck(deckName) {
+    return new Promise((resolve, reject) => {
+        const transaction = db.transaction(['words', 'media'], 'readwrite');
+        const wordsStore = transaction.objectStore('words');
+        const mediaStore = transaction.objectStore('media');
+        const index = wordsStore.index('deckName');
+        
+        const request = index.getAllKeys(deckName);
+        
+        request.onsuccess = () => {
+            const keys = request.result;
+            keys.forEach(key => {
+                wordsStore.delete(key);
+                mediaStore.delete(key);
+            });
+        };
+        
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = (e) => reject(e.target.error);
+    });
+}

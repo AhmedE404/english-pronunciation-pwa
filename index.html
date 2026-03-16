@@ -21,6 +21,15 @@
     <main>
         <div id="library-view">
             <h2>Your Library</h2>
+            <div id="bulk-actions" class="hidden" style="margin-bottom: 1rem; display: flex; gap: 15px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: #e3f2fd; padding: 10px 15px; border-radius: 8px; width: 100%; box-sizing: border-box;">
+                <label style="cursor: pointer; display: flex; align-items: center; gap: 5px; margin: 0; color: #1976d2;">
+                    <input type="checkbox" id="select-all-decks"> <strong id="selection-count-text">Select All</strong>
+                </label>
+                <div style="display: flex; gap: 10px;">
+                    <button id="btn-bulk-download" style="margin: 0; padding: 6px 12px; font-size: 0.9rem;">Download</button>
+                    <button id="btn-bulk-delete" class="text-danger" style="margin: 0; padding: 6px 12px; font-size: 0.9rem;">Delete</button>
+                </div>
+            </div>
             <div id="decks-container" class="decks-grid">
                 <!-- Javascript will inject available decks here -->
             </div>
@@ -51,8 +60,28 @@
                 </div>
             </div>
         </div>
+        
+        <!-- Upload Conflict Modal -->
+        <div id="upload-conflict-modal" class="modal hidden">
+            <div class="modal-content">
+                <h3 id="conflict-modal-title">Deck Already Exists</h3>
+                <p id="conflict-modal-message">What would you like to do?</p>
+                <div class="modal-buttons">
+                    <button id="btn-conflict-overwrite" class="mode-btn" style="border-color: #d32f2f; color: #d32f2f;">
+                        <strong>Overwrite</strong>
+                        <br><small>Delete old deck, replace with new.</small>
+                    </button>
+                    <button id="btn-conflict-merge" class="mode-btn">
+                        <strong>Merge / Update</strong>
+                        <br><small>Keep progress, add any new words.</small>
+                    </button>
+                    <button id="btn-conflict-cancel">Cancel</button>
+                </div>
+            </div>
+        </div>
     </main>
 
+    <script src="js/lib/jszip.min.js"></script>
     <script type="module" src="js/pages/library.js"></script>
 </body>
 </html>
