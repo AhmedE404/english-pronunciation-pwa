@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>English Active Recall - Review</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+</head>
+
+<body>
+    <header>
+        <!-- <h1>English Active Recall</h1> -->
+        <div id="controls">
+            <button id="back-lib-btn">Back To Library</button>
+            <button id="reset-btn" class="hidden">Reset Current Deck</button>
+        </div>
+        <!-- <div id="status-message"></div> -->
+    </header>
+
+    <main>
+        <div id="review-view">
+            <h2 id="current-deck-title"></h2>
+
+            <div id="flashcard-container" class="hidden">
+                <div id="card-header">Try pronouncing this word</div>
+                <div id="word-image-container">
+                    <img id="word-image" src="" alt="Vocabulary Image">
+                </div>
+                <div id="word-text" class="word-text"></div>
+
+                <div id="card-actions">
+                    <button id="hear-btn">Hearing the pronunciation</button>
+                    <div id="evaluation-btns" class="hidden">
+                        <button id="correct-btn">Correct</button>
+                        <button id="incorrect-btn">Incorrect</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="empty-state" class="hidden">
+                <p>No words to review in this deck currently.</p>
+                <p>Come back later!</p>
+            </div>
+
+            <div id="done-state" class="hidden">
+                <p>You have reviewed all due words in this deck! Come back later.</p>
+            </div>
+
+            <div id="session-report" class="hidden">
+                <h2>Session Complete!</h2>
+                <div class="stat-row">
+                    <span>Words Studied:</span>
+                    <span id="stat-total">0</span>
+                </div>
+                <div class="stat-row">
+                    <span>Total Attempts:</span>
+                    <span id="stat-attempts">0</span>
+                </div>
+                <div class="stat-row">
+                    <span>Correct Attempts:</span>
+                    <span id="stat-correct">0</span>
+                </div>
+                <div class="stat-row">
+                    <span>Mistakes:</span>
+                    <span id="stat-incorrect">0</span>
+                </div>
+                <div class="stat-row">
+                    <span>Accuracy:</span>
+                    <span id="stat-accuracy">0%</span>
+                </div>
+                
+                <div id="failed-words-container" class="hidden" style="margin-top: 1.5rem; text-align: left;">
+                    <h3 style="font-size: 1.1rem; color: #d32f2f; margin-bottom: 0.5rem;">Words to Review:</h3>
+                    <ul id="failed-words-list" style="margin: 0; padding-left: 1.5rem; color: #555;"></ul>
+                    <button id="btn-retry-failed" style="margin-top: 1rem; width: 100%; background-color: #f0f0f0; color: #333; border: 1px solid #ccc;">Retry Mistakes Now</button>
+                </div>
+
+                <button id="btn-return-library" style="margin-top: 1rem; width: 100%;">Return to Library</button>
+            </div>
+        </div>
+    </main>
+
+    <script type="module" src="js/pages/review.js"></script>
+</body>
+
+</html>

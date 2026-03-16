@@ -1,0 +1,69 @@
+ENGLISH ACTIVE RECALL PWA
+
+  What is it?
+  -----------
+  English Active Recall is a minimalist, vanilla JavaScript Progressive Web App (PWA)
+  designed for long-term vocabulary retention. It utilizes Spaced Repetition (SRS)
+  principles and Active Recall. It is built to run entirely in the browser without 
+  a server backend, storing user progress locally via IndexedDB.
+
+  It favors function over form. No bloat. No frameworks. Just raw HTML, CSS, and JS.
+  It acts as a digital flashcard system where you study decks of words, hear their
+  pronunciation, and review them in different modes based on your learning goals.
+
+
+  Features
+  --------
+  * Offline-First: Works completely offline using Service Workers.
+  * Local Storage: Zero external database dependencies. Progress is strictly local (IndexedDB).
+  * Multiple Review Modes:
+      - Mastery Mode: Repeat until correct twice (Cramming).
+      - Practice Mode: 3 strikes allowed. Shows failed words at the end (Duolingo style).
+      - Long-Term Mode: Standard spaced repetition intervals (Anki style).
+  * Media Support: Audio pronunciations and visual images for each vocabulary word.
+  * Extensible: Upload your own directory of words. The app parses folders named like:
+      DeckName/WordName/img.jpg
+      DeckName/WordName/vo.mp3
+
+
+  Installation & Usage
+  --------------------
+  Since this is a client-side PWA, "installation" means serving the static files.
+
+  1. Clone the repository or download the source.
+  2. Put the files on any static HTTP server (Nginx, Apache, GitHub Pages).
+  3. Access `index.html` via your browser.
+     NOTE: Service Workers and IndexedDB REQUIRE a secure context. You MUST serve 
+     this over HTTPS, or via `http://localhost` if developing locally.
+
+  For local development testing, you can simply run:
+      $ python3 -m http.server
+  And navigate to `http://localhost:8000`.
+
+
+  Dependencies
+  ------------
+  None. This software requires a modern web browser that supports ES6 Modules,
+  IndexedDB, Service Workers, and CSS Flexbox.
+
+  No Node.js. No Webpack. No React. It's just files.
+
+
+  File Structure Overview
+  -----------------------
+  ./index.html          - The Library View (entry point).
+  ./review.html         - The Flashcard Session View.
+  ./sw.js               - The Service Worker for offline caching.
+  ./js/pages/*          - View controllers.
+  ./js/modules/*        - Core logic (activeRecall algorithm, IndexedDB storage, uploader).
+  ./css/styles.css      - The only stylesheet you need.
+  ./lessons/            - Default vocabulary decks.
+
+
+  Contact & Contribution
+  ----------------------
+  If you find a bug, fix it yourself and send a patch, or open an issue.
+  Keep it simple.
+
+  --
+  Enjoy.

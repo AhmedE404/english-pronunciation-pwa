@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>English Active Recall - Library</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+</head>
+<body>
+    <header>
+        <h1>English Active Recall</h1>
+        <div id="controls">
+            <button id="upload-btn">Upload Additional Vocabulary</button>
+            <input type="file" id="folder-input" webkitdirectory directory multiple style="display: none;">
+        </div>
+        <div id="status-message"></div>
+    </header>
+
+    <main>
+        <div id="library-view">
+            <h2>Your Library</h2>
+            <div id="decks-container" class="decks-grid">
+                <!-- Javascript will inject available decks here -->
+            </div>
+            <div id="empty-library-state" class="hidden">
+                <p>No content available.</p>
+                <p>Use the Upload button above to add folders of vocabulary.</p>
+            </div>
+        </div>
+
+        <!-- Mode Selection Modal -->
+        <div id="mode-selection-modal" class="modal hidden">
+            <div class="modal-content">
+                <h3 id="modal-deck-title">Select Review Mode</h3>
+                <div class="modal-buttons">
+                    <button id="btn-practice-mode" class="mode-btn">
+                        <strong>Practice Mode (Recommended)</strong>
+                        <br><small>1 correct answer clears a word. Max 3 mistakes allowed.</small>
+                    </button>
+                    <button id="btn-fast-mode" class="mode-btn">
+                        <strong>Mastery Mode</strong>
+                        <br><small>Repeat until answered correctly twice in a row.</small>
+                    </button>
+                    <button id="btn-long-term-mode" class="mode-btn">
+                        <strong>Long-Term Mode</strong>
+                        <br><small>Standard spaced repetition (Anki style).</small>
+                    </button>
+                    <button id="btn-cancel-mode">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script type="module" src="js/pages/library.js"></script>
+</body>
+</html>
